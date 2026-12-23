@@ -1,4 +1,5 @@
 import CoreLocation
+import Foundation
 import MapKit
 import SwiftUI
 import UniformTypeIdentifiers
@@ -1271,7 +1272,7 @@ struct MapPickerView: View {
                         .font(.caption2.monospacedDigit().weight(.semibold))
                         .foregroundStyle(RelocTheme.accent)
                 }
-                Slider(value: $viewModel.joystickSpeedMps, in: 0.5...100.0, step: 0.5)
+                Slider(value: joystickLogSpeedBinding, in: 0.0...1.0)
                     .tint(RelocTheme.accent)
             }
 
@@ -2009,6 +2010,9 @@ struct MapPickerView: View {
                         step: 5.0
                     )
                     .tint(RelocTheme.accent)
+                } else if preset == .driving {
+                    Slider(value: drivingLogKmhBinding, in: 0.0...1.0)
+                        .tint(RelocTheme.accent)
                 } else {
                     Slider(
                         value: kmhSliderBinding,
@@ -2038,6 +2042,44 @@ struct MapPickerView: View {
         .buttonStyle(.plain)
     }
 
+    /// Ultimate build: logarithmic slider spans 10 km/h .. 10,000,000 km/h for driving.
+    private var drivingLogKmhBinding: Binding<Double> {
+        let minKmh = 10.0
+        let maxKmh = RouteTransportPreset.maxAchievableSpeedKmh
+        let minLog = log10(minKmh)
+        let maxLog = log10(maxKmh)
+        return Binding<Double>(
+            get: {
+                let kmh = min(maxKmh, max(minKmh, viewModel.routeSpeedMps * 3.6))
+                return (log10(kmh) - minLog) / (maxLog - minLog)
+            },
+            set: { pos in
+                let clamped = min(1.0, max(0.0, pos))
+                let kmh = pow(10.0, minLog + clamped * (maxLog - minLog))
+                viewModel.routeSpeedMps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, kmh / 3.6))
+            }
+        )
+    }
+
+    /// Ultimate build: logarithmic joystick slider spans 0.5 m/s .. 10,000,000 km/h.
+    private var joystickLogSpeedBinding: Binding<Double> {
+        let minMps = 0.5
+        let maxMps = RouteTransportPreset.maxAchievableSpeedMps
+        let minLog = log10(minMps)
+        let maxLog = log10(maxMps)
+        return Binding<Double>(
+            get: {
+                let mps = min(maxMps, max(minMps, viewModel.joystickSpeedMps))
+                return (log10(mps) - minLog) / (maxLog - minLog)
+            },
+            set: { pos in
+                let clamped = min(1.0, max(0.0, pos))
+                let mps = pow(10.0, minLog + clamped * (maxLog - minLog))
+                viewModel.joystickSpeedMps = min(maxMps, max(0.3, mps))
+            }
+        )
+    }
+
     /// Inverted pace slider binding for walking/running: moving right increases speed (decreases s/km).
     private var paceSliderBinding: Binding<Double> {
         let range = viewModel.routePreset.paceRangeSecondsPerKm
@@ -2051,7 +2093,7 @@ struct MapPickerView: View {
             set: { newSliderValue in
                 let clampedSlider = min(span, max(0.0, newSliderValue))
                 let targetPace = max(30.0, range.upperBound - clampedSlider)
-                viewModel.routeSpeedMps = min(100.0, max(0.3, 1000.0 / targetPace))
+                viewModel.routeSpeedMps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, 1000.0 / targetPace))
             }
         )
     }
@@ -2065,7 +2107,7 @@ struct MapPickerView: View {
                 return min(range.upperBound, max(range.lowerBound, kmh))
             },
             set: { newKmh in
-                viewModel.routeSpeedMps = min(100.0, max(0.3, newKmh / 3.6))
+                viewModel.routeSpeedMps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, newKmh / 3.6))
             }
         )
     }
@@ -2077,15 +2119,16 @@ struct MapPickerView: View {
             let nextPaceSec = faster
                 ? max(60, currentPaceSec - 5)
                 : min(1800, currentPaceSec + 5)
-            viewModel.routeSpeedMps = min(100.0, max(0.3, 1000.0 / Double(nextPaceSec)))
+            viewModel.routeSpeedMps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, 1000.0 / Double(nextPaceSec)))
         } else {
-            let stepKmh: Double = preset == .driving ? 5.0 : 1.0
-            let maxKmh: Double = preset == .driving ? 360.0 : 180.0
             let currentKmh = (viewModel.routeSpeedMps * 3.6).rounded()
+            // Ultimate build: 10% jumps once past 50 km/h so huge speeds stay reachable.
+            let stepKmh: Double = preset == .driving ? max(5.0, (currentKmh * 0.1).rounded()) : 1.0
+            let maxKmh: Double = preset == .driving ? RouteTransportPreset.maxAchievableSpeedKmh : 180.0
             let nextKmh = faster
                 ? min(maxKmh, currentKmh + stepKmh)
                 : max(2.0, currentKmh - stepKmh)
-            viewModel.routeSpeedMps = min(100.0, max(0.3, nextKmh / 3.6))
+            viewModel.routeSpeedMps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, nextKmh / 3.6))
         }
     }
 
@@ -3913,7 +3956,7 @@ private struct RoutePaceSheet: View {
 
     private func commitPaceFields() {
         let clamped = max(60, min(1800, paceMinutes * 60 + paceSeconds))
-        let mps = min(100.0, max(0.3, 1000.0 / Double(clamped)))
+        let mps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, 1000.0 / Double(clamped)))
         viewModel.routeSpeedMps = mps
         isSyncingFields = true
         kmhText = String(format: "%.1f", mps * 3.6)
@@ -3925,14 +3968,14 @@ private struct RoutePaceSheet: View {
         isSyncingFields = true
         paceMinutes = clamped / 60
         paceSeconds = clamped % 60
-        let mps = min(100.0, max(0.3, 1000.0 / Double(clamped)))
+        let mps = min(RouteTransportPreset.maxAchievableSpeedMps, max(0.3, 1000.0 / Double(clamped)))
         viewModel.routeSpeedMps = mps
         kmhText = String(format: "%.1f", mps * 3.6)
         isSyncingFields = false
     }
 
     private func applySpeedKmh(_ kmh: Double) {
-        let clamped = min(360.0, max(1.1, kmh))
+        let clamped = min(RouteTransportPreset.maxAchievableSpeedKmh, max(1.1, kmh))
         let mps = clamped / 3.6
         viewModel.routeSpeedMps = mps
         syncFromViewModel()

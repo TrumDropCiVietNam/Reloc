@@ -79,6 +79,10 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
     case cycling
     case driving
 
+    /// Ultimate build: no practical upper speed bound (10,000,000 km/h cap only keeps math finite).
+    public static let maxAchievableSpeedKmh: Double = 10_000_000.0
+    public static let maxAchievableSpeedMps: Double = maxAchievableSpeedKmh / 3.6
+
     public var id: String { rawValue }
 
     public var title: String {
@@ -128,7 +132,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         case .walking: return 0.5...3.5
         case .running: return 1.4...8.5
         case .cycling: return 1.5...20.0
-        case .driving: return 2.0...100.0
+        case .driving: return 2.0...RouteTransportPreset.maxAchievableSpeedMps
         }
     }
 
@@ -137,7 +141,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         case .walking: return 2.0...12.0
         case .running: return 5.0...30.0
         case .cycling: return 5.0...72.0
-        case .driving: return 10.0...360.0
+        case .driving: return 10.0...RouteTransportPreset.maxAchievableSpeedKmh
         }
     }
 
@@ -161,7 +165,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .walking, .running: return []
         case .cycling: return [12, 16, 20, 25, 30, 36]
-        case .driving: return [30, 50, 80, 100, 120, 160, 200, 250, 300, 360]
+        case .driving: return [30, 60, 100, 160, 200, 300, 360, 500, 800, 1000, 2000, 5000, 10000, 100000, 1000000]
         }
     }
 
@@ -566,7 +570,9 @@ public enum RouteGeometry {
     }
 
     public static func formatSpeedKmh(_ mps: Double) -> String {
-        String(format: "%.1f km/h", max(0, mps) * 3.6)
+        let kmh = max(0, mps) * 3.6
+        if kmh >= 10_000 { return String(format: "%.0f km/h", kmh) }
+        return String(format: "%.1f km/h", kmh)
     }
 
     public static func formatPaceSeconds(_ secondsPerKm: Int) -> String {
@@ -1474,7 +1480,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
         self.isClosedCircuit = closedCircuit
 
         self.preset = preset
-        self.baseSpeedMps = max(0.3, min(100.0, speedMetersPerSecond))
+        self.baseSpeedMps = max(0.3, min(RouteTransportPreset.maxAchievableSpeedMps, speedMetersPerSecond))
         self.loopMode = loopMode
         self.realisticMotionEnabled = realisticMotionEnabled
         self.targetTotalDistanceMeters = targetTotalDistanceMeters.flatMap { $0 >= 10.0 ? $0 : nil }
@@ -1590,7 +1596,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
 
     public func setTargetSpeed(_ mps: Double) {
         lock.lock()
-        baseSpeedMps = max(0.3, min(100.0, mps))
+        baseSpeedMps = max(0.3, min(RouteTransportPreset.maxAchievableSpeedMps, mps))
         lock.unlock()
     }
 
@@ -1693,7 +1699,10 @@ public final class TrajectoryDriver: @unchecked Sendable {
         // Compute realistic instantaneous target speed (pace wave + turn deceleration + endpoint braking).
         let targetSpeed = computeDesiredSpeedLocked(dt: dt)
         if dt > 0 {
-            let maxDelta = preset.maxAccelerationMps2 * dt
+            let accelMps2 = preset == .driving
+                ? max(preset.maxAccelerationMps2, baseSpeedMps * 0.85)
+                : preset.maxAccelerationMps2
+            let maxDelta = accelMps2 * dt
             if targetSpeed > currentSpeedMps {
                 currentSpeedMps = min(targetSpeed, currentSpeedMps + maxDelta)
             } else {
@@ -1889,7 +1898,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
         var factor = 1.0 + harmonic + paceRandomWalk
 
         // 2. Look-ahead turn deceleration.
-        let lookAhead = min(200.0, max(8.0, baseSpeedMps * 3.0))
+        let lookAhead = max(8.0, baseSpeedMps * 3.0)
         let turnFactor = upcomingTurnSpeedFactorLocked(lookAheadMeters: lookAhead)
         factor *= turnFactor
 
@@ -1906,7 +1915,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
                 shouldBrakeAtEnd = true
             }
         }
-        let brakeZone = min(160.0, max(6.0, baseSpeedMps * 2.5))
+        let brakeZone = max(6.0, baseSpeedMps * 2.5)
         if shouldBrakeAtEnd, remainingToStop < brakeZone {
             let ratio = max(0.0, min(1.0, remainingToStop / brakeZone))
             let brakeFactor = 0.35 + 0.65 * sqrt(ratio)
