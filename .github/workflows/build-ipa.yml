@@ -1,0 +1,67 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - build-ipa
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned device app
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Reloc.xcodeproj \
+            -target Reloc \
+            -configuration Release \
+            -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$PWD/build/out" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP="build/out/Reloc.app"
+          test -d "$APP"
+          rm -rf build/Payload build/Reloc.ipa
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/Reloc.app
+          (cd build && zip -qry Reloc.ipa Payload)
+          ls -la build/Reloc.ipa
+          shasum -a 256 build/Reloc.ipa
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" build/Payload/Reloc.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" build/Payload/Reloc.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" build/Payload/Reloc.app/Info.plist
+          lipo -info build/Payload/Reloc.app/Reloc
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Reloc-unsigned-ipa
+          path: build/Reloc.ipa
+          if-no-files-found: error
