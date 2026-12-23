@@ -1,0 +1,16 @@
+name: Probe macOS runners
+on:
+  workflow_dispatch:
+jobs:
+  p15:
+    runs-on: macos-15
+    steps:
+      - run: uname -a; xcodebuild -version; sw_vers
+  p26:
+    runs-on: macos-26
+    steps:
+      - run: uname -a; xcodebuild -version; sw_vers
+  platest:
+    runs-on: macos-latest
+    steps:
+      - run: uname -a; xcodebuild -version; sw_vers
