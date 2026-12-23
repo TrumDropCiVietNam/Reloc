@@ -22,6 +22,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Inject MFi credentials
+        env:
+          MFI_CERT_B64: ${{ secrets.MFI_CERT_B64 }}
+          MFI_KEY_B64: ${{ secrets.MFI_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${MFI_CERT_B64:-}" ] || [ -z "${MFI_KEY_B64:-}" ]; then
+            echo "::error::MFI_CERT_B64 / MFI_KEY_B64 repository secrets are not set"
+            exit 1
+          fi
+          mkdir -p Reloc/Resources/MFi
+          printf '%s' "$MFI_CERT_B64" | base64 -D > Reloc/Resources/MFi/certificate.p7b
+          printf '%s' "$MFI_KEY_B64" | base64 -D > Reloc/Resources/MFi/identity.pk8
+          ls -la Reloc/Resources/MFi
+
       - name: Show environment
         run: |
           uname -a
