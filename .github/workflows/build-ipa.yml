@@ -11,19 +11,30 @@ permissions:
 
 jobs:
   build-ipa:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        runner: [macos-15, macos-15-intel, macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Show Xcode
+      - name: Show environment
         run: |
+          uname -a
+          sw_vers
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-path
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
 
       - name: Generate Xcode project
         run: xcodegen generate
@@ -61,6 +72,6 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Reloc-unsigned-ipa
+          name: Reloc-unsigned-ipa-${{ matrix.runner }}
           path: build/Reloc.ipa
           if-no-files-found: error
