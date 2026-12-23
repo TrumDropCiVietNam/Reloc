@@ -128,7 +128,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         case .walking: return 0.5...3.5
         case .running: return 1.4...8.5
         case .cycling: return 1.5...20.0
-        case .driving: return 2.0...45.0
+        case .driving: return 2.0...100.0
         }
     }
 
@@ -137,7 +137,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         case .walking: return 2.0...12.0
         case .running: return 5.0...30.0
         case .cycling: return 5.0...72.0
-        case .driving: return 10.0...160.0
+        case .driving: return 10.0...360.0
         }
     }
 
@@ -145,7 +145,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .walking, .running: return 0.5
         case .cycling: return 1.0
-        case .driving: return 2.0
+        case .driving: return 5.0
         }
     }
 
@@ -161,7 +161,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .walking, .running: return []
         case .cycling: return [12, 16, 20, 25, 30, 36]
-        case .driving: return [30, 50, 60, 80, 100, 120]
+        case .driving: return [30, 50, 80, 100, 120, 160, 200, 250, 300, 360]
         }
     }
 
@@ -169,7 +169,7 @@ public enum RouteTransportPreset: String, CaseIterable, Codable, Identifiable, S
         switch self {
         case .walking, .running: return 0.1
         case .cycling: return 0.5
-        case .driving: return 1.0
+        case .driving: return 2.0
         }
     }
 
@@ -1474,7 +1474,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
         self.isClosedCircuit = closedCircuit
 
         self.preset = preset
-        self.baseSpeedMps = max(0.3, speedMetersPerSecond)
+        self.baseSpeedMps = max(0.3, min(100.0, speedMetersPerSecond))
         self.loopMode = loopMode
         self.realisticMotionEnabled = realisticMotionEnabled
         self.targetTotalDistanceMeters = targetTotalDistanceMeters.flatMap { $0 >= 10.0 ? $0 : nil }
@@ -1590,7 +1590,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
 
     public func setTargetSpeed(_ mps: Double) {
         lock.lock()
-        baseSpeedMps = max(0.3, min(50.0, mps))
+        baseSpeedMps = max(0.3, min(100.0, mps))
         lock.unlock()
     }
 
@@ -1889,7 +1889,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
         var factor = 1.0 + harmonic + paceRandomWalk
 
         // 2. Look-ahead turn deceleration.
-        let lookAhead = min(45.0, max(8.0, baseSpeedMps * 3.0))
+        let lookAhead = min(200.0, max(8.0, baseSpeedMps * 3.0))
         let turnFactor = upcomingTurnSpeedFactorLocked(lookAheadMeters: lookAhead)
         factor *= turnFactor
 
@@ -1906,7 +1906,7 @@ public final class TrajectoryDriver: @unchecked Sendable {
                 shouldBrakeAtEnd = true
             }
         }
-        let brakeZone = min(30.0, max(6.0, baseSpeedMps * 2.5))
+        let brakeZone = min(160.0, max(6.0, baseSpeedMps * 2.5))
         if shouldBrakeAtEnd, remainingToStop < brakeZone {
             let ratio = max(0.0, min(1.0, remainingToStop / brakeZone))
             let brakeFactor = 0.35 + 0.65 * sqrt(ratio)

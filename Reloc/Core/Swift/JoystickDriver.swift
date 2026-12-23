@@ -64,7 +64,7 @@ public final class JoystickDriver: @unchecked Sendable {
         self.currentLat = initialLocation.latitude
         self.currentLon = initialLocation.longitude
         self.currentAlt = initialLocation.altitude
-        self.maxSpeedMps = max(0.3, min(50.0, maxSpeedMps))
+        self.maxSpeedMps = max(0.3, min(100.0, maxSpeedMps))
         self.realisticMotionEnabled = realisticMotionEnabled
         self.isWaitingForStartLock = waitForStartLock
         self.lastEmittedLocation = TargetLocation(
@@ -140,7 +140,7 @@ public final class JoystickDriver: @unchecked Sendable {
 
     public func setMaxSpeed(_ mps: Double) {
         lock.lock()
-        maxSpeedMps = max(0.3, min(50.0, mps))
+        maxSpeedMps = max(0.3, min(100.0, mps))
         lock.unlock()
     }
 

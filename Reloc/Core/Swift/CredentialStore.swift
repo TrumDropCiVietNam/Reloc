@@ -407,7 +407,7 @@ public final class CredentialStore {
             let v = defaults.double(forKey: Keys.routeSpeed)
             return v >= 0.3 ? v : routePreset.defaultSpeedMps
         }
-        set { defaults.set(max(0.3, newValue), forKey: Keys.routeSpeed) }
+        set { defaults.set(min(100.0, max(0.3, newValue)), forKey: Keys.routeSpeed) }
     }
 
     public var routeLoopMode: RouteLoopMode {
@@ -452,9 +452,9 @@ public final class CredentialStore {
     public var joystickSpeedMps: Double {
         get {
             let v = defaults.double(forKey: Keys.joystickSpeed)
-            return v >= 0.3 ? min(35.0, v) : RouteTransportPreset.walking.defaultSpeedMps
+            return v >= 0.3 ? min(100.0, v) : RouteTransportPreset.walking.defaultSpeedMps
         }
-        set { defaults.set(min(35.0, max(0.3, newValue)), forKey: Keys.joystickSpeed) }
+        set { defaults.set(min(100.0, max(0.3, newValue)), forKey: Keys.joystickSpeed) }
     }
 
     public var refreshCountdownPreset: RefreshCountdownPreset {
@@ -789,7 +789,7 @@ public enum RelocBackupCodec {
                 waypoints: cleanWaypoints,
                 points: cleanPoints,
                 preset: route.preset,
-                speedMetersPerSecond: max(0.3, min(50.0, route.speedMetersPerSecond.isFinite ? route.speedMetersPerSecond : route.preset.defaultSpeedMps)),
+                speedMetersPerSecond: max(0.3, min(100.0, route.speedMetersPerSecond.isFinite ? route.speedMetersPerSecond : route.preset.defaultSpeedMps)),
                 loopMode: route.loopMode,
                 totalDistanceMeters: dist,
                 isFreehand: route.isFreehand,

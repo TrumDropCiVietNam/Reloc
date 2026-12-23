@@ -3260,7 +3260,7 @@ public final class RelocViewModel: ObservableObject {
         }
         loadSavedRoute(route)
         if let overrideSpeed = speedOverrideMps, overrideSpeed.isFinite, overrideSpeed >= 0.3 {
-            routeSpeedMps = min(35.0, overrideSpeed)
+            routeSpeedMps = min(100.0, overrideSpeed)
         }
         if let first = routeMapWaypointCoordinates.first {
             pendingCameraFocus = first

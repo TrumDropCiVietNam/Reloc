@@ -1271,7 +1271,7 @@ struct MapPickerView: View {
                         .font(.caption2.monospacedDigit().weight(.semibold))
                         .foregroundStyle(RelocTheme.accent)
                 }
-                Slider(value: $viewModel.joystickSpeedMps, in: 0.5...25.0, step: 0.2)
+                Slider(value: $viewModel.joystickSpeedMps, in: 0.5...100.0, step: 0.5)
                     .tint(RelocTheme.accent)
             }
 
@@ -2051,7 +2051,7 @@ struct MapPickerView: View {
             set: { newSliderValue in
                 let clampedSlider = min(span, max(0.0, newSliderValue))
                 let targetPace = max(30.0, range.upperBound - clampedSlider)
-                viewModel.routeSpeedMps = min(50.0, max(0.3, 1000.0 / targetPace))
+                viewModel.routeSpeedMps = min(100.0, max(0.3, 1000.0 / targetPace))
             }
         )
     }
@@ -2065,7 +2065,7 @@ struct MapPickerView: View {
                 return min(range.upperBound, max(range.lowerBound, kmh))
             },
             set: { newKmh in
-                viewModel.routeSpeedMps = min(50.0, max(0.3, newKmh / 3.6))
+                viewModel.routeSpeedMps = min(100.0, max(0.3, newKmh / 3.6))
             }
         )
     }
@@ -2077,14 +2077,15 @@ struct MapPickerView: View {
             let nextPaceSec = faster
                 ? max(60, currentPaceSec - 5)
                 : min(1800, currentPaceSec + 5)
-            viewModel.routeSpeedMps = min(50.0, max(0.3, 1000.0 / Double(nextPaceSec)))
+            viewModel.routeSpeedMps = min(100.0, max(0.3, 1000.0 / Double(nextPaceSec)))
         } else {
             let stepKmh: Double = preset == .driving ? 5.0 : 1.0
+            let maxKmh: Double = preset == .driving ? 360.0 : 180.0
             let currentKmh = (viewModel.routeSpeedMps * 3.6).rounded()
             let nextKmh = faster
-                ? min(180.0, currentKmh + stepKmh)
+                ? min(maxKmh, currentKmh + stepKmh)
                 : max(2.0, currentKmh - stepKmh)
-            viewModel.routeSpeedMps = min(50.0, max(0.3, nextKmh / 3.6))
+            viewModel.routeSpeedMps = min(100.0, max(0.3, nextKmh / 3.6))
         }
     }
 
@@ -3912,7 +3913,7 @@ private struct RoutePaceSheet: View {
 
     private func commitPaceFields() {
         let clamped = max(60, min(1800, paceMinutes * 60 + paceSeconds))
-        let mps = min(50.0, max(0.3, 1000.0 / Double(clamped)))
+        let mps = min(100.0, max(0.3, 1000.0 / Double(clamped)))
         viewModel.routeSpeedMps = mps
         isSyncingFields = true
         kmhText = String(format: "%.1f", mps * 3.6)
@@ -3924,14 +3925,14 @@ private struct RoutePaceSheet: View {
         isSyncingFields = true
         paceMinutes = clamped / 60
         paceSeconds = clamped % 60
-        let mps = min(50.0, max(0.3, 1000.0 / Double(clamped)))
+        let mps = min(100.0, max(0.3, 1000.0 / Double(clamped)))
         viewModel.routeSpeedMps = mps
         kmhText = String(format: "%.1f", mps * 3.6)
         isSyncingFields = false
     }
 
     private func applySpeedKmh(_ kmh: Double) {
-        let clamped = min(180.0, max(1.1, kmh))
+        let clamped = min(360.0, max(1.1, kmh))
         let mps = clamped / 3.6
         viewModel.routeSpeedMps = mps
         syncFromViewModel()
